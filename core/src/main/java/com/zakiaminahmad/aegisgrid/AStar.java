@@ -2,14 +2,17 @@ package com.zakiaminahmad.aegisgrid;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 
-/**
- * Custom A* Pathfinding implementation.
- * Modified to allow enemies to calculate "breach routes" if the player boxes them out.
- * @author Zaki
- */
+// grid pathfinder for the enemies. two modes: a normal search that treats walls
+// as solid, and a "breach" search that's allowed to walk through walls (at a
+// heavy cost) so enemies can chew through a maze if the player boxes them in
+// with no legal route left.
 public class AStar {
+
+    private static final int WALL_BREACH_PENALTY = 50;
 
     public static class Node {
         public int x, y;
@@ -21,51 +24,71 @@ public class AStar {
     }
 
     public static List<Node> findPath(Wall[][] map, int startX, int startY, int targetX, int targetY, boolean canBreakWalls) {
-        List<Node> openList = new ArrayList<>();
-        List<Node> closedList = new ArrayList<>();
+        int cols = map.length;
+        int rows = map[0].length;
 
-        Node startNode = new Node(startX, startY);
-        Node targetNode = new Node(targetX, targetY);
+        // one node object per grid cell for the life of this search, so costs
+        // actually get relaxed instead of comparing against a throwaway node
+        Node[][] allNodes = new Node[cols][rows];
+        boolean[][] closed = new boolean[cols][rows];
+        boolean[][] open = new boolean[cols][rows];
 
-        openList.add(startNode);
+        Node startNode = getOrCreate(allNodes, startX, startY);
+        Node targetNode = getOrCreate(allNodes, targetX, targetY);
+        startNode.gCost = 0;
+        startNode.hCost = getDistance(startNode, targetNode);
+        startNode.calculateFCost();
 
-        while (!openList.isEmpty()) {
-            Node currentNode = openList.get(0);
-            for (int i = 1; i < openList.size(); i++) {
-                if (openList.get(i).fCost < currentNode.fCost ||
-                    (openList.get(i).fCost == currentNode.fCost && openList.get(i).hCost < currentNode.hCost)) {
-                    currentNode = openList.get(i);
-                }
-            }
+        // java's PriorityQueue has no decrease-key, so we just push a fresh
+        // entry whenever a node gets a cheaper cost and skip stale ones on
+        // the way out (the closed-set check below)
+        PriorityQueue<Node> openQueue = new PriorityQueue<>(
+            Comparator.<Node>comparingInt(n -> n.fCost).thenComparingInt(n -> n.hCost));
+        openQueue.add(startNode);
+        open[startX][startY] = true;
 
-            openList.remove(currentNode);
-            closedList.add(currentNode);
+        int[] dx = {-1, 1, 0, 0};
+        int[] dy = {0, 0, -1, 1};
+
+        while (!openQueue.isEmpty()) {
+            Node currentNode = openQueue.poll();
+            if (closed[currentNode.x][currentNode.y]) continue;
+            open[currentNode.x][currentNode.y] = false;
+            closed[currentNode.x][currentNode.y] = true;
 
             if (currentNode.x == targetNode.x && currentNode.y == targetNode.y) {
                 return retracePath(startNode, currentNode);
             }
 
-            for (Node neighbor : getNeighbors(currentNode, map.length, map[0].length)) {
-                boolean isWall = map[neighbor.x][neighbor.y] != null;
+            for (int i = 0; i < 4; i++) {
+                int nx = currentNode.x + dx[i];
+                int ny = currentNode.y + dy[i];
+                if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+                if (closed[nx][ny]) continue;
 
-                // Block path if we hit a wall and aren't in "breaching" mode
-                if (isNodeInList(closedList, neighbor) || (!canBreakWalls && isWall)) continue;
+                boolean isWall = map[nx][ny] != null;
+                if (!canBreakWalls && isWall) continue;
 
-                // Add a heavy penalty for going through walls so open paths are preferred
-                int wallPenalty = isWall ? 50 : 0;
+                Node neighbor = getOrCreate(allNodes, nx, ny);
+                int wallPenalty = isWall ? WALL_BREACH_PENALTY : 0;
                 int tentativeGCost = currentNode.gCost + getDistance(currentNode, neighbor) + wallPenalty;
 
-                if (tentativeGCost < neighbor.gCost || !isNodeInList(openList, neighbor)) {
+                if (!open[nx][ny] || tentativeGCost < neighbor.gCost) {
                     neighbor.gCost = tentativeGCost;
                     neighbor.hCost = getDistance(neighbor, targetNode);
                     neighbor.calculateFCost();
                     neighbor.parent = currentNode;
-
-                    if (!isNodeInList(openList, neighbor)) openList.add(neighbor);
+                    openQueue.add(neighbor);
+                    open[nx][ny] = true;
                 }
             }
         }
-        return null; // Return null if totally trapped
+        return null; // totally boxed in, even breach mode couldn't find a way through
+    }
+
+    private static Node getOrCreate(Node[][] allNodes, int x, int y) {
+        if (allNodes[x][y] == null) allNodes[x][y] = new Node(x, y);
+        return allNodes[x][y];
     }
 
     private static List<Node> retracePath(Node startNode, Node endNode) {
@@ -79,28 +102,8 @@ public class AStar {
         return path;
     }
 
-    private static List<Node> getNeighbors(Node node, int cols, int rows) {
-        List<Node> neighbors = new ArrayList<>();
-        int[] dx = {-1, 1, 0, 0};
-        int[] dy = {0, 0, -1, 1};
-        for (int i = 0; i < 4; i++) {
-            int checkX = node.x + dx[i];
-            int checkY = node.y + dy[i];
-            // Bounds check
-            if (checkX >= 0 && checkX < cols && checkY >= 0 && checkY < rows) {
-                neighbors.add(new Node(checkX, checkY));
-            }
-        }
-        return neighbors;
-    }
-
-    private static boolean isNodeInList(List<Node> list, Node node) {
-        for (Node n : list) if (n.x == node.x && n.y == node.y) return true;
-        return false;
-    }
-
     private static int getDistance(Node nodeA, Node nodeB) {
-        // Manhattan distance
+        // manhattan distance - admissible here since movement is 4-directional only
         return Math.abs(nodeA.x - nodeB.x) + Math.abs(nodeA.y - nodeB.y);
     }
 }

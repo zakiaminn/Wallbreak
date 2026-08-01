@@ -4,10 +4,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector2;
 
-/**
- * Homing missile system fired by Towers.
- * @author Zaki
- */
+// homing shot fired by a tower - chases its target until it lands or the target dies first.
 public class Projectile {
     public Vector2 position;
     private Enemy target;
@@ -22,13 +19,11 @@ public class Projectile {
     }
 
     public void update(float delta, int tileSize) {
-        // Despawn bullet if enemy dies mid-flight
         if (target == null || target.currentHealth <= 0) {
             active = false;
             return;
         }
 
-        // Aim for the center of the enemy tile
         float targetX = target.position.x + (tileSize / 2f);
         float targetY = target.position.y + (tileSize / 2f);
 

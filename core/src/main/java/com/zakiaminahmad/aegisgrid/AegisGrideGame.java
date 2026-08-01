@@ -17,10 +17,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Main Game Loop and Systems Manager.
- * @author Zaki
- */
+// main game loop and systems manager.
 public class AegisGrideGame extends ApplicationAdapter {
     public enum GameState { PREP, DEFEND, GAMEOVER }
     public enum BuildMode { NONE, WALL, TOWER }
@@ -32,17 +29,18 @@ public class AegisGrideGame extends ApplicationAdapter {
     private BitmapFont font;
     private BitmapFont largeFont;
 
-    // Assets
+    // assets
     private Texture groundTexture;
     private Texture baseTexture;
-    private Texture wallTexture; // Back to a single seamless texture
+    private Texture wallAtlasTexture;
+    private TextureRegion[] wallRegions; // indexed by neighbor bitmask (N=1,E=2,S=4,W=8)
     private Texture towerTexture;
     private Texture enemySheet;
     private TextureRegion[] enemyWalkFrames;
     private Texture projectileTexture;
     private Texture spawnTowerTexture;
 
-    // Grid Architecture
+    // grid
     private final int tileSize = 64;
     private final int cols = 20;
     private final int rows = 12;
@@ -62,6 +60,9 @@ public class AegisGrideGame extends ApplicationAdapter {
     private final int towerCost = 50;
     private int wave = 1;
 
+    private float waveBannerTimer = 0f;
+    private int waveBannerWave = 0;
+
     private Rectangle wallButton;
     private Rectangle towerButton;
 
@@ -75,15 +76,17 @@ public class AegisGrideGame extends ApplicationAdapter {
         font = new BitmapFont(); font.getData().setScale(1.5f);
         largeFont = new BitmapFont(); largeFont.getData().setScale(3.5f);
 
-        // --- Asset Loading ---
         groundTexture = new Texture("ground.png");
         baseTexture = new Texture("base.png");
-        wallTexture = new Texture("wall.png"); // The seamless wall block
         towerTexture = new Texture("tower.png");
         projectileTexture = new Texture("bullet.png");
         spawnTowerTexture = new Texture("spawn_tower.png");
 
-        // Load & Slice Enemy Animation Strip (4 frames)
+        wallAtlasTexture = new Texture("wall_atlas.png");
+        TextureRegion[][] wallSplit = TextureRegion.split(wallAtlasTexture, 128, 128);
+        wallRegions = new TextureRegion[16];
+        for (int m = 0; m < 16; m++) wallRegions[m] = wallSplit[m / 4][m % 4];
+
         enemySheet = new Texture("enemy.png");
         int frameWidth = enemySheet.getWidth() / 4;
         TextureRegion[][] enemyTmp = TextureRegion.split(enemySheet, frameWidth, enemySheet.getHeight());
@@ -117,12 +120,40 @@ public class AegisGrideGame extends ApplicationAdapter {
         }
     }
 
+    // recomputes each wall's neighbor bitmask so the auto-tile atlas shows the
+    // right connector piece (straight/corner/T/cross) for its neighbors
+    private void updateWallConnections() {
+        for (int i = 0; i < cols; i++) {
+            for (int j = 0; j < rows; j++) {
+                if (map[i][j] == null) continue;
+                int mask = 0;
+                if (j + 1 < rows && map[i][j + 1] != null) mask |= 1; // north
+                if (i + 1 < cols && map[i + 1][j] != null) mask |= 2; // east
+                if (j - 1 >= 0 && map[i][j - 1] != null) mask |= 4;   // south
+                if (i - 1 >= 0 && map[i - 1][j] != null) mask |= 8;   // west
+                map[i][j].neighborIndex = mask;
+            }
+        }
+    }
+
+    private Tower findTowerAt(int gx, int gy) {
+        for (Tower t : towers) {
+            if (t.gridX == gx && t.gridY == gy) return t;
+        }
+        return null;
+    }
+
+    private boolean isTileOccupied(int gx, int gy) {
+        return map[gx][gy] != null || findTowerAt(gx, gy) != null;
+    }
+
     private void resetGame() {
         mainBase.currentHealth = mainBase.maxHealth;
         enemies.clear(); towers.clear(); projectiles.clear();
         money = 150; wave = 1; currentState = GameState.PREP;
         currentMode = BuildMode.NONE; prepTimer = 15f;
-        spawner.enemiesSpawnedThisWave = 0; spawner.enemiesPerWave = 5;
+        waveBannerTimer = 0f;
+        spawner.reset();
         for (int i = 0; i < cols; i++) {
             for (int j = 0; j < rows; j++) map[i][j] = null;
         }
@@ -138,7 +169,9 @@ public class AegisGrideGame extends ApplicationAdapter {
         batch.setProjectionMatrix(camera.combined);
         shapeRenderer.setProjectionMatrix(camera.combined);
 
-        // ================= LOGIC PHASE ================= //
+        if (waveBannerTimer > 0) waveBannerTimer -= delta;
+
+        // ================= logic phase ================= //
         if (mainBase.currentHealth <= 0 && currentState != GameState.GAMEOVER) currentState = GameState.GAMEOVER;
 
         if (currentState == GameState.GAMEOVER) {
@@ -160,15 +193,28 @@ public class AegisGrideGame extends ApplicationAdapter {
 
                     if (gx >= 0 && gx < cols && gy >= 0 && gy < rows) {
                         if (currentMode == BuildMode.WALL) {
-                            if (map[gx][gy] == null && money >= wallCost) {
-                                map[gx][gy] = new Wall(gx, gy); money -= wallCost;
+                            if (map[gx][gy] == null) {
+                                if (!isTileOccupied(gx, gy) && money >= wallCost) {
+                                    map[gx][gy] = new Wall(gx, gy);
+                                    money -= wallCost;
+                                    recalculateEnemyPaths();
+                                    updateWallConnections();
+                                }
+                            } else {
+                                map[gx][gy] = null;
+                                money += wallCost;
                                 recalculateEnemyPaths();
-                            } else if (map[gx][gy] != null) {
-                                map[gx][gy] = null; money += wallCost;
-                                recalculateEnemyPaths();
+                                updateWallConnections();
                             }
-                        } else if (currentMode == BuildMode.TOWER && map[gx][gy] == null && money >= towerCost) {
-                            towers.add(new Tower(gx, gy)); money -= towerCost;
+                        } else if (currentMode == BuildMode.TOWER) {
+                            Tower existing = findTowerAt(gx, gy);
+                            if (existing != null) {
+                                towers.remove(existing);
+                                money += towerCost;
+                            } else if (!isTileOccupied(gx, gy) && money >= towerCost) {
+                                towers.add(new Tower(gx, gy));
+                                money -= towerCost;
+                            }
                         }
                     }
                 }
@@ -177,20 +223,30 @@ public class AegisGrideGame extends ApplicationAdapter {
         else if (currentState == GameState.DEFEND) {
             spawner.update(delta, enemies, map, tileSize, mainBase);
             if (spawner.enemiesSpawnedThisWave >= spawner.enemiesPerWave && enemies.isEmpty()) {
-                wave++; currentState = GameState.PREP; prepTimer = 15f; spawner.nextWave();
+                waveBannerWave = wave;
+                waveBannerTimer = 1.5f;
+                wave++;
+                currentState = GameState.PREP;
+                prepTimer = 15f;
+                spawner.nextWave();
             }
         }
 
-        // --- THE MISSING WALL DESTRUCTION LOGIC ---
         if (currentState != GameState.GAMEOVER) {
-            // Check for dead walls FIRST
+            // sweep for walls that got beaten down to 0 hp and clear them out. batched into
+            // one path recalc / connection refresh even if several died the same frame
+            boolean wallDestroyed = false;
             for (int i = 0; i < cols; i++) {
                 for (int j = 0; j < rows; j++) {
                     if (map[i][j] != null && map[i][j].currentHealth <= 0) {
-                        map[i][j] = null; // Destroy the wall
-                        recalculateEnemyPaths(); // Tell enemies the path is clear
+                        map[i][j] = null;
+                        wallDestroyed = true;
                     }
                 }
+            }
+            if (wallDestroyed) {
+                recalculateEnemyPaths();
+                updateWallConnections();
             }
 
             for (Tower t : towers) t.update(delta, enemies, projectiles, tileSize);
@@ -199,8 +255,8 @@ public class AegisGrideGame extends ApplicationAdapter {
                 Enemy e = enemies.get(i);
                 e.update(delta, tileSize, map);
 
-                if (e.reachedTarget) { mainBase.takeDamage(20f); enemies.remove(i); }
-                else if (e.currentHealth <= 0) { money += 15; enemies.remove(i); }
+                if (e.reachedTarget) { mainBase.takeDamage(e.reachDamage); enemies.remove(i); }
+                else if (e.currentHealth <= 0) { money += (int) e.reward; enemies.remove(i); }
             }
 
             for (int i = projectiles.size() - 1; i >= 0; i--) {
@@ -210,23 +266,21 @@ public class AegisGrideGame extends ApplicationAdapter {
             }
         }
 
-        // ================= RENDER PHASE ================= //
+        // ================= render phase ================= //
 
         batch.begin();
-        // 1. Draw Ground
         for (int i = 0; i < cols; i++) {
             for (int j = 0; j < rows; j++) {
                 batch.draw(groundTexture, i * tileSize, j * tileSize, tileSize, tileSize);
             }
         }
 
-        // 2. Draw Entities
         batch.draw(spawnTowerTexture, -tileSize, 4 * tileSize, tileSize * 3, tileSize * 3);
 
         for (int i = 0; i < cols; i++) {
             for (int j = 0; j < rows; j++) {
                 if (map[i][j] != null) {
-                    batch.draw(wallTexture, i * tileSize, j * tileSize, tileSize, tileSize);
+                    batch.draw(wallRegions[map[i][j].neighborIndex], i * tileSize, j * tileSize, tileSize, tileSize);
                 }
             }
         }
@@ -241,7 +295,7 @@ public class AegisGrideGame extends ApplicationAdapter {
         for (Projectile p : projectiles) p.draw(batch, projectileTexture);
         batch.end();
 
-        // 3. Draw UI Boxes & Health Bars
+        // ui boxes & health bars
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         if (currentState == GameState.PREP) {
             shapeRenderer.setColor(currentMode == BuildMode.WALL ? 0.3f : 0.5f, currentMode == BuildMode.WALL ? 0.9f : 0.5f, 0.3f, 1);
@@ -257,7 +311,7 @@ public class AegisGrideGame extends ApplicationAdapter {
         for (Enemy e : enemies) e.drawHealthBar(shapeRenderer, tileSize);
         shapeRenderer.end();
 
-        // 4. Draw UI Text
+        // ui text
         batch.begin();
         float screenH = rows * tileSize;
         if (currentState == GameState.GAMEOVER) {
@@ -265,11 +319,20 @@ public class AegisGrideGame extends ApplicationAdapter {
             largeFont.draw(batch, "GAME OVER", (cols * tileSize / 2f) - 150, screenH / 2f);
         } else {
             font.setColor(1, 1, 1, 1);
-            font.draw(batch, "Bank: $" + money + " | Wave: " + wave + " | Phase: " + currentState, 20, screenH - 20);
+            String hud = "Bank: $" + money + " | Wave: " + wave + " | Phase: " + currentState;
+            if (currentState == GameState.DEFEND) {
+                int remaining = (spawner.enemiesPerWave - spawner.enemiesSpawnedThisWave) + enemies.size();
+                hud += " | Enemies Left: " + remaining + "/" + spawner.enemiesPerWave;
+            }
+            font.draw(batch, hud, 20, screenH - 20);
             if (currentState == GameState.PREP) {
                 font.draw(batch, "TIME: " + (int)prepTimer, (cols * tileSize) - 150, screenH - 20);
                 font.draw(batch, "WALL ($10)", wallButton.x + 35, wallButton.y + 40);
                 font.draw(batch, "TOWER ($50)", towerButton.x + 30, towerButton.y + 40);
+            }
+            if (waveBannerTimer > 0) {
+                largeFont.setColor(1f, 0.85f, 0.2f, Math.min(1f, waveBannerTimer));
+                largeFont.draw(batch, "WAVE " + waveBannerWave + " CLEARED", (cols * tileSize / 2f) - 220, screenH / 2f);
             }
         }
         batch.end();
@@ -278,7 +341,7 @@ public class AegisGrideGame extends ApplicationAdapter {
     @Override
     public void dispose() {
         shapeRenderer.dispose(); batch.dispose(); font.dispose(); largeFont.dispose();
-        groundTexture.dispose(); baseTexture.dispose(); wallTexture.dispose();
+        groundTexture.dispose(); baseTexture.dispose(); wallAtlasTexture.dispose();
         towerTexture.dispose(); enemySheet.dispose(); projectileTexture.dispose(); spawnTowerTexture.dispose();
     }
 }

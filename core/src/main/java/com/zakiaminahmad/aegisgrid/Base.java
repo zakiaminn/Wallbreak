@@ -4,10 +4,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
-/**
- * The main objective the player must protect.
- * @author Zaki
- */
+// the thing the player is actually protecting.
 public class Base {
     public int gridX, gridY;
     public float maxHealth = 500f;
@@ -26,12 +23,11 @@ public class Base {
     }
 
     public void draw(SpriteBatch batch, Texture texture) {
-        // Scaling the base up to 3x3 tiles so it looks imposing on the map
+        // 3x3 tiles so it actually looks like something worth defending
         float drawSize = tileSize * 3;
         float drawX = (gridX * tileSize) - tileSize;
         float drawY = (gridY * tileSize) - tileSize;
 
-        // Draw a fake drop shadow for depth
         batch.setColor(0f, 0f, 0f, 0.5f);
         batch.draw(texture, drawX + 10, drawY - 10, drawSize, drawSize);
 

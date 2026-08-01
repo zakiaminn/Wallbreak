@@ -8,4 +8,5 @@ libgdx.png
 spawn_tower.png
 tower.png
 wall.png
+wall_atlas.png
 wall_connections.png

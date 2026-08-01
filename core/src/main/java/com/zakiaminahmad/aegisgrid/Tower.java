@@ -5,14 +5,12 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import java.util.List;
 
-/**
- * Static defense structure.
- * @author Zaki
- */
+// static defense structure. picks the nearest enemy in range and fires at it.
 public class Tower {
     public int gridX, gridY;
-    private float range = 300f;
-    private float cooldown = 1.0f;
+    private final float range = 300f;
+    private final float rangeSq = range * range;
+    private final float cooldown = 1.0f;
     private float timer = 0f;
     private float rotationAngle = 0f;
 
@@ -24,22 +22,25 @@ public class Tower {
     public void update(float delta, List<Enemy> enemies, List<Projectile> projectiles, int tileSize) {
         timer += delta;
         Enemy target = null;
-        float closestDist = range;
+        float closestDistSq = rangeSq;
 
         float centerX = (gridX * tileSize) + (tileSize / 2f);
         float centerY = (gridY * tileSize) + (tileSize / 2f);
 
+        // squared-distance comparisons so we're not calling sqrt for every
+        // enemy, every tower, every frame - we only need the ordering, not
+        // the actual distance
         for (Enemy e : enemies) {
-            float eDist = (float) Math.sqrt(Math.pow(e.position.x + (tileSize / 2f) - centerX, 2) +
-                Math.pow(e.position.y + (tileSize / 2f) - centerY, 2));
-            if (eDist < closestDist) {
-                closestDist = eDist;
+            float dx = e.position.x + (tileSize / 2f) - centerX;
+            float dy = e.position.y + (tileSize / 2f) - centerY;
+            float distSq = dx * dx + dy * dy;
+            if (distSq < closestDistSq) {
+                closestDistSq = distSq;
                 target = e;
             }
         }
 
         if (target != null) {
-            // Calculate rotation to face enemy. Offset by 0 or 180 based on how your asset was drawn.
             rotationAngle = (float) Math.toDegrees(Math.atan2(target.position.y + (tileSize / 2f) - centerY,
                 target.position.x + (tileSize / 2f) - centerX));
             if (timer >= cooldown) {
@@ -53,8 +54,6 @@ public class Tower {
         TextureRegion region = new TextureRegion(texture);
         float x = gridX * tileSize;
         float y = gridY * tileSize;
-
-        // Draw with the rotation applied
         batch.draw(region, x, y, tileSize / 2f, tileSize / 2f, tileSize, tileSize, 1f, 1f, rotationAngle);
     }
 }

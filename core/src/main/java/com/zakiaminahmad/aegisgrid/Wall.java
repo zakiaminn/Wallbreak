@@ -2,17 +2,13 @@ package com.zakiaminahmad.aegisgrid;
 
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 
-/**
- * Destructible wall object.
- * Stores a neighborIndex so the renderer knows which auto-tiled sprite to draw.
- * @author Zaki
- */
+// destructible wall block. neighborIndex is a 4-bit bitmask (N=1,E=2,S=4,W=8)
+// telling the renderer which auto-tiled connector sprite to draw.
 public class Wall {
     public int gridX, gridY;
     public float maxHealth = 150f;
     public float currentHealth = 150f;
 
-    // Crucial for the bitmasking auto-tile system
     public int neighborIndex = 0;
 
     public Wall(int gridX, int gridY) {
@@ -26,7 +22,7 @@ public class Wall {
     }
 
     public void drawHealthBar(ShapeRenderer shapeRenderer, int tileSize) {
-        // Only show health bar if the wall has taken damage
+        // only show once it's actually taken a hit
         if (currentHealth >= maxHealth) return;
 
         float pixelX = gridX * tileSize;
