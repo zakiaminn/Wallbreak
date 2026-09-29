@@ -30,14 +30,13 @@ public class Wall {
         // only show once it's actually taken a hit
         if (currentHealth >= maxHealth) return;
 
-        float pixelX = gridX * tileSize;
-        float pixelY = gridY * tileSize;
+        float x = gridX * tileSize + 12;
+        float y = gridY * tileSize + tileSize - 6;
+        float w = tileSize - 24;
 
-        shapeRenderer.setColor(0.8f, 0.1f, 0.1f, 1);
-        shapeRenderer.rect(pixelX, pixelY + tileSize - 8, tileSize, 6);
-
-        shapeRenderer.setColor(0.1f, 0.8f, 0.1f, 1);
-        float healthPercentage = currentHealth / maxHealth;
-        shapeRenderer.rect(pixelX, pixelY + tileSize - 8, tileSize * healthPercentage, 6);
+        shapeRenderer.setColor(0.05f, 0.05f, 0.06f, 0.85f);
+        shapeRenderer.rect(x - 1, y - 1, w + 2, 6);
+        shapeRenderer.setColor(0.95f, 0.6f, 0.15f, 1);
+        shapeRenderer.rect(x, y, w * (currentHealth / maxHealth), 4);
     }
 }

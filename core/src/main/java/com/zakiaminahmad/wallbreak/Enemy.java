@@ -31,6 +31,9 @@ public class Enemy {
     private float attackDamage;
 
     private float stateTime = 0f;
+    private float hitFlash = 0f;
+    private boolean facingLeft = false;
+    private final float drawScale;
     private Animation<TextureRegion> walkAnimation;
     private TextureRegion currentFrame;
     private final Color tint;
@@ -43,15 +46,18 @@ public class Enemy {
             case RUNNER:
                 maxHealth = 55f; speed = 190f; attackDamage = 15f; attackCooldown = 0.8f;
                 reachDamage = 12f; reward = 10f; tint = new Color(0.65f, 0.95f, 1f, 1f);
+                drawScale = 0.85f;
                 break;
             case BRUTE:
                 maxHealth = 220f; speed = 65f; attackDamage = 45f; attackCooldown = 1.1f;
                 reachDamage = 35f; reward = 28f; tint = new Color(1f, 0.55f, 0.45f, 1f);
+                drawScale = 1.2f;
                 break;
             case NORMAL:
             default:
                 maxHealth = 100f; speed = 100f; attackDamage = 25f; attackCooldown = 1.0f;
                 reachDamage = 20f; reward = 15f; tint = new Color(1f, 1f, 1f, 1f);
+                drawScale = 1f;
                 break;
         }
         currentHealth = maxHealth;
@@ -89,12 +95,14 @@ public class Enemy {
     }
 
     public void takeDamage(float amount) {
+        hitFlash = 0.12f;
         currentHealth -= amount;
         if (currentHealth < 0) currentHealth = 0;
     }
 
     public void update(float delta, int tileSize, Wall[][] map) {
         stateTime += delta;
+        hitFlash = Math.max(0f, hitFlash - delta);
 
         if (path == null || currentPathIndex >= path.size()) {
             reachedTarget = true;
@@ -120,6 +128,7 @@ public class Enemy {
         float directionY = targetY - position.y;
         float distance = (float) Math.sqrt(directionX * directionX + directionY * directionY);
         float moveDistance = speed * delta;
+        if (Math.abs(directionX) > 0.5f) facingLeft = directionX < 0;
 
         if (distance < moveDistance) {
             position.x = targetX;
@@ -131,22 +140,37 @@ public class Enemy {
         }
     }
 
+    // sprite keeps its own aspect ratio, sits on the bottom of the tile, and
+    // flips to face whichever way it's walking
     public void draw(SpriteBatch batch, TextureRegion region, int tileSize) {
         currentFrame = (walkAnimation != null) ? walkAnimation.getKeyFrame(stateTime, true) : region;
 
-        batch.setColor(0f, 0f, 0f, 0.5f);
-        batch.draw(currentFrame, position.x + 4, position.y - 4, tileSize, tileSize);
+        float h = tileSize * 0.95f * drawScale;
+        float w = h * currentFrame.getRegionWidth() / currentFrame.getRegionHeight();
+        float x = position.x + (tileSize - w) / 2f;
+        float y = position.y + 4;
 
-        batch.setColor(tint);
-        batch.draw(currentFrame, position.x, position.y, tileSize, tileSize);
+        if (hitFlash > 0) batch.setColor(1f, 0.35f, 0.35f, 1f);
+        else batch.setColor(tint);
+        if (facingLeft) batch.draw(currentFrame, x + w, y, -w, h);
+        else batch.draw(currentFrame, x, y, w, h);
         batch.setColor(1f, 1f, 1f, 1f);
     }
 
-    public void drawHealthBar(ShapeRenderer shapeRenderer, int tileSize) {
-        shapeRenderer.setColor(0.8f, 0.1f, 0.1f, 1);
-        shapeRenderer.rect(position.x, position.y + tileSize + 2, tileSize, 6);
+    public float getDrawScale() {
+        return drawScale;
+    }
 
-        shapeRenderer.setColor(0.1f, 0.8f, 0.1f, 1);
-        shapeRenderer.rect(position.x, position.y + tileSize + 2, tileSize * (currentHealth / maxHealth), 6);
+    // only shows once it's been hit
+    public void drawHealthBar(ShapeRenderer shapeRenderer, int tileSize) {
+        if (currentHealth >= maxHealth) return;
+        float w = 40f * drawScale;
+        float x = position.x + (tileSize - w) / 2f;
+        float y = position.y + tileSize * 0.95f * drawScale + 8;
+
+        shapeRenderer.setColor(0.05f, 0.05f, 0.06f, 0.85f);
+        shapeRenderer.rect(x - 1, y - 1, w + 2, 6);
+        shapeRenderer.setColor(0.85f, 0.2f, 0.2f, 1);
+        shapeRenderer.rect(x, y, w * (currentHealth / maxHealth), 4);
     }
 }

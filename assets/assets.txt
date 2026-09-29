@@ -2,9 +2,6 @@ base.png
 bullet.png
 enemy.png
 ground.png
-libgdx.png
 spawn_tower.png
 tower.png
-wall.png
 wall_atlas.png
-wall_connections.png
