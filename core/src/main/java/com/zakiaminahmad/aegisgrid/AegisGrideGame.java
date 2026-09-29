@@ -111,13 +111,30 @@ public class AegisGrideGame extends ApplicationAdapter {
 
     public void recalculateEnemyPaths() {
         for (Enemy e : enemies) {
+            // if it's mid-step, let it finish walking to the tile it was heading for and
+            // plan from there, otherwise enemies turn around halfway between tiles
+            AStar.Node next = e.getNextNode();
+            if (next != null && map[next.x][next.y] == null) {
+                List<AStar.Node> path = findPathToBase(next.x, next.y);
+                if (path != null) {
+                    path.add(0, new AStar.Node(next.x, next.y));
+                    e.setPath(path);
+                }
+                continue;
+            }
+
             int gx = Math.max(0, Math.min(cols - 1, (int) (e.position.x / tileSize)));
             int gy = Math.max(0, Math.min(rows - 1, (int) (e.position.y / tileSize)));
-
-            List<AStar.Node> path = AStar.findPath(map, gx, gy, mainBase.gridX, mainBase.gridY, false);
-            if (path == null) path = AStar.findPath(map, gx, gy, mainBase.gridX, mainBase.gridY, true);
+            List<AStar.Node> path = findPathToBase(gx, gy);
             if (path != null) e.setPath(path);
         }
+    }
+
+    // clean route first, breach route if the player walled everything off
+    private List<AStar.Node> findPathToBase(int gx, int gy) {
+        List<AStar.Node> path = AStar.findPath(map, gx, gy, mainBase.gridX, mainBase.gridY, false);
+        if (path == null) path = AStar.findPath(map, gx, gy, mainBase.gridX, mainBase.gridY, true);
+        return path;
     }
 
     // recomputes each wall's neighbor bitmask so the auto-tile atlas shows the
@@ -144,7 +161,8 @@ public class AegisGrideGame extends ApplicationAdapter {
     }
 
     private boolean isTileOccupied(int gx, int gy) {
-        return map[gx][gy] != null || findTowerAt(gx, gy) != null;
+        return map[gx][gy] != null || findTowerAt(gx, gy) != null
+            || mainBase.covers(gx, gy) || EnemySpawner.coversSpawn(gx, gy);
     }
 
     private void resetGame() {
@@ -163,7 +181,8 @@ public class AegisGrideGame extends ApplicationAdapter {
     public void render() {
         Gdx.gl.glClearColor(0.0f, 0.0f, 0.0f, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        float delta = Gdx.graphics.getDeltaTime();
+        // cap delta so dragging the window doesn't make everything jump forward
+        float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
 
         camera.update();
         batch.setProjectionMatrix(camera.combined);
@@ -201,8 +220,8 @@ public class AegisGrideGame extends ApplicationAdapter {
                                     updateWallConnections();
                                 }
                             } else {
+                                money += map[gx][gy].getRefund(wallCost);
                                 map[gx][gy] = null;
-                                money += wallCost;
                                 recalculateEnemyPaths();
                                 updateWallConnections();
                             }

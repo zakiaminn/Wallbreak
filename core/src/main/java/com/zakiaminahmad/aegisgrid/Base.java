@@ -17,13 +17,18 @@ public class Base {
         this.tileSize = tileSize;
     }
 
+    // true for any tile under the 3x3 base sprite
+    public boolean covers(int gx, int gy) {
+        return Math.abs(gx - gridX) <= 1 && Math.abs(gy - gridY) <= 1;
+    }
+
     public void takeDamage(float amount) {
         currentHealth -= amount;
         if (currentHealth < 0) currentHealth = 0;
     }
 
     public void draw(SpriteBatch batch, Texture texture) {
-        // 3x3 tiles so it actually looks like something worth defending
+        // drawn over 3x3 tiles centered on its grid spot
         float drawSize = tileSize * 3;
         float drawX = (gridX * tileSize) - tileSize;
         float drawY = (gridY * tileSize) - tileSize;

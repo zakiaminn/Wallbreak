@@ -16,6 +16,11 @@ public class Wall {
         this.gridY = gridY;
     }
 
+    // selling gives back whatever health is left, otherwise sell + rebuild is a free repair
+    public int getRefund(int cost) {
+        return Math.round(cost * (currentHealth / maxHealth));
+    }
+
     public void takeDamage(float amount) {
         currentHealth -= amount;
         if (currentHealth < 0) currentHealth = 0;

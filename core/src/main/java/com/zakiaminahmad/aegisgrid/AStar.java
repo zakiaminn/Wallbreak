@@ -23,12 +23,25 @@ public class AStar {
         public void calculateFCost() { fCost = gCost + hCost; }
     }
 
+    // what actually goes in the queue. the costs are copied in when it's pushed,
+    // because changing a node's cost while it's sitting in a PriorityQueue
+    // breaks the heap order and you get paths that aren't the cheapest
+    private static class QueueEntry {
+        final Node node;
+        final int fCost, hCost;
+
+        QueueEntry(Node node) {
+            this.node = node;
+            this.fCost = node.fCost;
+            this.hCost = node.hCost;
+        }
+    }
+
     public static List<Node> findPath(Wall[][] map, int startX, int startY, int targetX, int targetY, boolean canBreakWalls) {
         int cols = map.length;
         int rows = map[0].length;
 
-        // one node object per grid cell for the life of this search, so costs
-        // actually get relaxed instead of comparing against a throwaway node
+        // one node per cell, reused for the whole search
         Node[][] allNodes = new Node[cols][rows];
         boolean[][] closed = new boolean[cols][rows];
         boolean[][] open = new boolean[cols][rows];
@@ -39,19 +52,18 @@ public class AStar {
         startNode.hCost = getDistance(startNode, targetNode);
         startNode.calculateFCost();
 
-        // java's PriorityQueue has no decrease-key, so we just push a fresh
-        // entry whenever a node gets a cheaper cost and skip stale ones on
-        // the way out (the closed-set check below)
-        PriorityQueue<Node> openQueue = new PriorityQueue<>(
-            Comparator.<Node>comparingInt(n -> n.fCost).thenComparingInt(n -> n.hCost));
-        openQueue.add(startNode);
+        // PriorityQueue has no decrease-key, so a node gets pushed again when it
+        // finds a cheaper cost and the old entry gets skipped by the closed check
+        PriorityQueue<QueueEntry> openQueue = new PriorityQueue<>(
+            Comparator.<QueueEntry>comparingInt(e -> e.fCost).thenComparingInt(e -> e.hCost));
+        openQueue.add(new QueueEntry(startNode));
         open[startX][startY] = true;
 
         int[] dx = {-1, 1, 0, 0};
         int[] dy = {0, 0, -1, 1};
 
         while (!openQueue.isEmpty()) {
-            Node currentNode = openQueue.poll();
+            Node currentNode = openQueue.poll().node;
             if (closed[currentNode.x][currentNode.y]) continue;
             open[currentNode.x][currentNode.y] = false;
             closed[currentNode.x][currentNode.y] = true;
@@ -78,12 +90,12 @@ public class AStar {
                     neighbor.hCost = getDistance(neighbor, targetNode);
                     neighbor.calculateFCost();
                     neighbor.parent = currentNode;
-                    openQueue.add(neighbor);
+                    openQueue.add(new QueueEntry(neighbor));
                     open[nx][ny] = true;
                 }
             }
         }
-        return null; // totally boxed in, even breach mode couldn't find a way through
+        return null; // no route at all
     }
 
     private static Node getOrCreate(Node[][] allNodes, int x, int y) {
@@ -103,7 +115,7 @@ public class AStar {
     }
 
     private static int getDistance(Node nodeA, Node nodeB) {
-        // manhattan distance - admissible here since movement is 4-directional only
+        // manhattan distance, works since enemies only move in 4 directions
         return Math.abs(nodeA.x - nodeB.x) + Math.abs(nodeA.y - nodeB.y);
     }
 }

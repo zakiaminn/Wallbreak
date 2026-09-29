@@ -4,7 +4,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector2;
 
-// homing shot fired by a tower - chases its target until it lands or the target dies first.
+// homing shot fired by a tower. chases its target until it hits, or fizzles if the target is already gone
 public class Projectile {
     public Vector2 position;
     private Enemy target;
@@ -19,7 +19,7 @@ public class Projectile {
     }
 
     public void update(float delta, int tileSize) {
-        if (target == null || target.currentHealth <= 0) {
+        if (target == null || target.currentHealth <= 0 || target.reachedTarget) {
             active = false;
             return;
         }

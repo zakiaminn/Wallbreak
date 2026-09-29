@@ -11,9 +11,7 @@ import java.util.List;
 // handles enemy movement, wall-attacking (breach) logic, and animation.
 public class Enemy {
 
-    // three archetypes so waves aren't just "the same guy, more of him."
-    // runners punish gaps in tower coverage, brutes punish players who
-    // just maze-wall and never invest in actual towers.
+    // runners are fast and fragile, brutes are slow tanks that hit walls hard
     public enum Type { NORMAL, RUNNER, BRUTE }
 
     public final Type type;
@@ -59,9 +57,7 @@ public class Enemy {
         currentHealth = maxHealth;
     }
 
-    // scales this enemy's stats up for the wave it's spawning into, layered on
-    // top of whatever the archetype's base numbers are. without this, towers
-    // permanently out-scale enemies since only the enemy *count* grew per wave.
+    // bumps stats up based on the wave number, on top of the type's base stats
     public void applyWaveScaling(int wave) {
         float healthMult = 1f + 0.12f * (wave - 1);
         float speedMult = Math.min(1f + 0.03f * (wave - 1), 1.6f);
@@ -86,6 +82,12 @@ public class Enemy {
         this.currentPathIndex = 0;
     }
 
+    // the tile this enemy is currently walking toward, or null if it has none
+    public AStar.Node getNextNode() {
+        if (path == null || currentPathIndex >= path.size()) return null;
+        return path.get(currentPathIndex);
+    }
+
     public void takeDamage(float amount) {
         currentHealth -= amount;
         if (currentHealth < 0) currentHealth = 0;
@@ -101,7 +103,7 @@ public class Enemy {
 
         AStar.Node targetNode = path.get(currentPathIndex);
 
-        // a wall got built in our way since the path was calculated - stop and start breaching it
+        // next tile is a wall (breach path), stop and hit it until it breaks
         Wall targetWall = map[targetNode.x][targetNode.y];
         if (targetWall != null) {
             attackTimer += delta;

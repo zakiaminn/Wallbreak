@@ -27,9 +27,7 @@ public class Tower {
         float centerX = (gridX * tileSize) + (tileSize / 2f);
         float centerY = (gridY * tileSize) + (tileSize / 2f);
 
-        // squared-distance comparisons so we're not calling sqrt for every
-        // enemy, every tower, every frame - we only need the ordering, not
-        // the actual distance
+        // compare squared distances, no need for sqrt just to find the closest
         for (Enemy e : enemies) {
             float dx = e.position.x + (tileSize / 2f) - centerX;
             float dy = e.position.y + (tileSize / 2f) - centerY;
