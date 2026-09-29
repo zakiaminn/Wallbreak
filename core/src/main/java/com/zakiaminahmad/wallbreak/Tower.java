@@ -1,4 +1,4 @@
-package com.zakiaminahmad.aegisgrid;
+package com.zakiaminahmad.wallbreak;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;

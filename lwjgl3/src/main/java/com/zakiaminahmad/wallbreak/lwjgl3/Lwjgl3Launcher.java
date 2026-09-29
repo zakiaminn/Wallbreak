@@ -1,8 +1,8 @@
-package com.zakiaminahmad.aegisgrid.lwjgl3;
+package com.zakiaminahmad.wallbreak.lwjgl3;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
-import com.zakiaminahmad.aegisgrid.AegisGrideGame;
+import com.zakiaminahmad.wallbreak.WallbreakGame;
 
 /** Launches the desktop (LWJGL3) application. */
 public class Lwjgl3Launcher {
@@ -12,12 +12,12 @@ public class Lwjgl3Launcher {
     }
 
     private static Lwjgl3Application createApplication() {
-        return new Lwjgl3Application(new AegisGrideGame(), getDefaultConfiguration());
+        return new Lwjgl3Application(new WallbreakGame(), getDefaultConfiguration());
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
-        configuration.setTitle("Aegis Grid");
+        configuration.setTitle("Wallbreak");
         //// Vsync limits the frames per second to what your hardware can display, and helps eliminate
         //// screen tearing. This setting doesn't always work on Linux, so the line after is a safeguard.
         configuration.useVsync(true);

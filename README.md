@@ -1,4 +1,4 @@
-# Aegis Grid
+# Wallbreak
 
 <p align="center">
   <img src="docs/gamedemo.gif" alt="gameplay" width="600"/>

@@ -1,4 +1,4 @@
-package com.zakiaminahmad.aegisgrid;
+package com.zakiaminahmad.wallbreak;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // main game loop and systems manager.
-public class AegisGrideGame extends ApplicationAdapter {
+public class WallbreakGame extends ApplicationAdapter {
     public enum GameState { PREP, DEFEND, GAMEOVER }
     public enum BuildMode { NONE, WALL, TOWER }
 

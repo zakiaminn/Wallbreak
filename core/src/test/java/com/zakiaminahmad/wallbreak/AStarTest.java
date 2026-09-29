@@ -1,4 +1,4 @@
-package com.zakiaminahmad.aegisgrid;
+package com.zakiaminahmad.wallbreak;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
