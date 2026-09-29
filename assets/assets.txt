@@ -1,8 +1,6 @@
 base.png
 bullet.png
 enemy.png
-gamedemo.gif
-gamedemo.jpeg
 ground.png
 libgdx.png
 spawn_tower.png
