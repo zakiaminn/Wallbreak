@@ -24,7 +24,7 @@ It ends up in `lwjgl3/build/libs/`. Start it with `java -jar`.
 ./gradlew core:test
 ```
 
-The tests live in `core/src/test/java/com/zakiaminahmad/wallbreak/` and they're headless, so no game window opens. Gradle prints pass/fail in the terminal and writes a full report to `core/build/reports/tests/test/index.html`. `./gradlew build` runs them too, so a broken change fails the build.
+The tests live in `core/src/test/java/com/zakiaminahmad/wallbreak/` and they're headless, so no game window opens. Gradle prints nothing when they all pass, and writes a full report to `core/build/reports/tests/test/index.html`. `./gradlew build` runs them too, so a broken change fails the build.
 
 - **`AStarTest.java`** compares every path against a plain BFS on 500 random grids, and breach mode against a Dijkstra search. If A* ever returns a path that isn't the shortest (or cheapest), it fails.
 - **`GameLogicTest.java`** covers tower targeting and cooldown, homing shots, enemies walking paths and attacking walls, wave sizes and spawn mix, wall refunds, and the no-build zones.
